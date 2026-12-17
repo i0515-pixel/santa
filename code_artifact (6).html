@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>산타의 선물 받기 대작전!</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 귀여운 한국어 폰트 (Jua) 로드 -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+    <!-- Tone.js (효과음용) 로드 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+    <style>
+        /* 전역 스타일 및 폰트 설정 */
+        * {
+            font-family: 'Jua', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        body {
+            background: linear-gradient(135deg, #e0f2fe 0%, #fef2f2 50%, #dcfce7 100%);
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 캔버스 스타일 */
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+            border-radius: 1.5rem;
+        }
+
+        /* 입체감 있는 귀여운 버튼 스타일 */
+        .btn-christmas {
+            background: linear-gradient(to bottom, #ff5e62, #e11d48);
+            box-shadow: 0 6px 0 #9f1239, 0 10px 20px rgba(225, 29, 72, 0.35);
+            transition: all 0.1s ease;
+        }
+        .btn-christmas:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #9f1239, 0 4px 10px rgba(225, 29, 72, 0.3);
+        }
+
+        .btn-green {
+            background: linear-gradient(to bottom, #4ade80, #16a34a);
+            box-shadow: 0 6px 0 #166534, 0 10px 20px rgba(22, 163, 74, 0.35);
+            transition: all 0.1s ease;
+        }
+        .btn-green:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #166534, 0 4px 10px rgba(22, 163, 74, 0.3);
+        }
+
+        /* 부드러운 떠다님 애니메이션 */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-float {
+            animation: float 2.5s ease-in-out infinite;
+        }
+
+        /* 시간 촉박할 때 깜빡임 */
+        @keyframes pulse-urgent {
+            0%, 100% { transform: scale(1); color: #e11d48; }
+            50% { transform: scale(1.15); color: #ff0000; }
+        }
+        .urgent-time {
+            animation: pulse-urgent 0.6s infinite;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-3 sm:p-5">
+
+    <!-- 전체 게임 컨테이너 -->
+    <div class="w-full max-w-lg flex flex-col gap-3">
+
+        <!-- 상단 상태 바 (점수 & 남은 시간 & 최고 기록) -->
+        <div class="bg-white/90 backdrop-blur-sm rounded-3xl px-4 py-3 shadow-lg border-4 border-red-200 flex items-center justify-between">
+            <!-- 현재 점수 -->
+            <div class="flex flex-col items-start">
+                <span class="text-xs sm:text-sm text-rose-400 leading-none">현재 점수</span>
+                <div class="flex items-center gap-1">
+                    <span class="text-xl sm:text-2xl">🎁</span>
+                    <span id="scoreDisplay" class="text-2xl sm:text-3xl text-rose-600 leading-none">0</span>
+                </div>
+            </div>
+
+            <!-- 남은 시간 -->
+            <div class="flex flex-col items-center bg-sky-50 px-4 py-1.5 rounded-2xl border-2 border-sky-200">
+                <span class="text-xs text-sky-500 leading-none">남은 시간</span>
+                <span id="timeDisplay" class="text-2xl sm:text-3xl text-sky-600 leading-none mt-0.5">30초</span>
+            </div>
+
+            <!-- 최고 기록 -->
+            <div class="flex flex-col items-end">
+                <span class="text-xs sm:text-sm text-amber-500 leading-none">최고 기록</span>
+                <div class="flex items-center gap-1">
+                    <span class="text-lg sm:text-xl">👑</span>
+                    <span id="bestScoreDisplay" class="text-xl sm:text-2xl text-amber-600 leading-none">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 게임 화면 (캔버스 & 오버레이 영역) -->
+        <div class="relative w-full h-[65vh] sm:h-[520px] max-h-[600px] rounded-3xl shadow-2xl border-4 border-white overflow-hidden bg-gradient-to-b from-sky-200 via-sky-100 to-white">
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- 시작 화면 오버레이 -->
+            <div id="startScreen" class="absolute inset-0 bg-cover bg-center flex flex-col items-center justify-end p-6 text-center transition-opacity duration-300" style="background-image: url('watermarked_img_8881083577203315520.png');">
+                <!-- 텍스트 가독성을 위한 은은한 하단 그라데이션 -->
+                <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none"></div>
+
+                <div class="relative z-10 flex flex-col items-center w-full mb-2">
+                    <p class="text-sm sm:text-base text-white bg-black/45 backdrop-blur-sm px-4 py-1.5 rounded-full mb-3 border border-white/30">
+                        30초 동안 떨어지는 선물을 받아 주세요! · 마우스 / 터치 / 방향키(← →)
+                    </p>
+
+                    <!-- 아이템 점수 안내 (이모지 대신 깔끔한 배지 사용) -->
+                    <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mb-5 bg-white/95 backdrop-blur-sm px-4 py-2.5 rounded-2xl shadow-md text-xs sm:text-sm text-slate-700 font-bold max-w-md">
+                        <span class="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-600">선물 +10</span>
+                        <span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-600">리본 +15</span>
+                        <span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-600">별 +30</span>
+                        <span class="px-2 py-0.5 rounded-lg bg-yellow-200 text-yellow-800 border border-yellow-400">황금 보너스 +50</span>
+                        <span class="px-2 py-0.5 rounded-lg bg-slate-200 text-slate-600">눈사람 -15</span>
+                        <span class="px-2 py-0.5 rounded-lg bg-red-200 text-red-700 border border-red-400">얼음 폭탄 -30</span>
+                    </div>
+
+                    <button id="startBtn" class="btn-christmas text-white text-2xl sm:text-3xl px-12 py-3.5 rounded-full tracking-wide cursor-pointer">
+                        게임 시작!
+                    </button>
+                </div>
+            </div>
+
+            <!-- 게임 종료 오버레이 -->
+            <div id="gameOverScreen" class="absolute inset-0 bg-white/90 backdrop-blur-sm hidden flex-col items-center justify-center p-6 text-center">
+                <div class="text-5xl sm:text-6xl mb-2 animate-float">🎄</div>
+                <h2 class="text-3xl sm:text-4xl text-emerald-600 mb-1">메리 크리스마스!</h2>
+                <p id="newRecordBadge" class="hidden bg-amber-400 text-white text-sm sm:text-base px-4 py-1 rounded-full mb-4 shadow-md animate-bounce">
+                    🎉 최고 기록 달성! 🎉
+                </p>
+
+                <!-- 점수 요약 카드 -->
+                <div class="w-full max-w-xs bg-rose-50 rounded-3xl p-5 border-4 border-rose-100 mb-6 flex flex-col gap-3 shadow-inner">
+                    <div class="flex justify-between items-center text-xl">
+                        <span class="text-slate-600">최종 점수</span>
+                        <span id="finalScoreDisplay" class="text-3xl text-rose-600">0점</span>
+                    </div>
+                    <div class="h-0.5 bg-rose-200/70 rounded-full"></div>
+                    <div class="flex justify-between items-center text-xl">
+                        <span class="text-slate-600">최고 기록</span>
+                        <span id="finalBestScoreDisplay" class="text-2xl text-amber-600">0점</span>
+                    </div>
+                </div>
+
+                <button id="restartBtn" class="btn-green text-white text-2xl sm:text-3xl px-10 py-3.5 rounded-full tracking-wide cursor-pointer">
+                    다시 하기!
+                </button>
+            </div>
+        </div>
+
+        <!-- 하단 조작 안내 및 소리 토글 -->
+        <div class="flex items-center justify-between px-2 text-sm sm:text-base text-slate-600">
+            <span>바구니를 움직여 선물을 받으세요!</span>
+            <button id="soundToggleBtn" class="bg-white/80 hover:bg-white px-3 py-1 rounded-full shadow border border-slate-200 text-slate-700 cursor-pointer transition">
+                🔊 소리 켜짐
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 기본 설정 및 DOM 요소 가져오기
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const timeDisplay = document.getElementById('timeDisplay');
+        const bestScoreDisplay = document.getElementById('bestScoreDisplay');
+
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const finalScoreDisplay = document.getElementById('finalScoreDisplay');
+        const finalBestScoreDisplay = document.getElementById('finalBestScoreDisplay');
+        const newRecordBadge = document.getElementById('newRecordBadge');
+
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+
+        // 로컬 스토리지 키
+        const BEST_SCORE_KEY = 'santa_gift_best_score_kr';
+
+        // 게임 상태 변수
+        let isPlaying = false;
+        let score = 0;
+        let timeLeft = 30;
+        let bestScore = parseInt(localStorage.getItem(BEST_SCORE_KEY) || '0', 10);
+        let soundEnabled = true;
+
+        // 타이머 및 애니메이션 ID
+        let timerInterval = null;
+        let animationFrameId = null;
+        let lastTime = 0;
+        let spawnTimer = 0;
+
+        // 캔버스 논리적 크기 (리사이즈 대응)
+        let width = 400;
+        let height = 500;
+
+        // ==========================================
+        // 2. 사운드 효과 (Tone.js)
+        // ==========================================
+        let synth = null;
+        function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                try {
+                    synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                    synth.volume.value = -8;
+                } catch (e) {
+                    console.warn('오디오 초기화 실패:', e);
+                }
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled || !synth) return;
+            try {
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                const now = Tone.now();
+                if (type === 'gift') {
+                    synth.triggerAttackRelease(['C5', 'E5'], '16n', now);
+                } else if (type === 'gift2') {
+                    synth.triggerAttackRelease(['D5', 'F#5', 'A5'], '16n', now);
+                } else if (type === 'star') {
+                    synth.triggerAttackRelease(['E5', 'G5', 'C6'], '16n', now);
+                } else if (type === 'bonus') {
+                    // 특별 보너스: 밝고 경쾌한 아르페지오
+                    synth.triggerAttackRelease('C5', '32n', now);
+                    synth.triggerAttackRelease('E5', '32n', now + 0.06);
+                    synth.triggerAttackRelease('G5', '32n', now + 0.12);
+                    synth.triggerAttackRelease('C6', '16n', now + 0.18);
+                } else if (type === 'bad') {
+                    synth.triggerAttackRelease(['E3', 'C3'], '8n', now);
+                } else if (type === 'bigbad') {
+                    // 커다란 마이너스 요소: 낮고 묵직한 경고음
+                    synth.triggerAttackRelease(['C3', 'G2', 'Eb2'], '4n', now);
+                } else if (type === 'finish') {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '4n', now);
+                }
+            } catch (e) {
+                // 사운드 오류 무시
+            }
+        }
+
+        // 소리 켜기/끄기 버튼
+        soundToggleBtn.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            soundToggleBtn.textContent = soundEnabled ? '🔊 소리 켜짐' : '🔇 소리 꺼짐';
+        });
+
+        // ==========================================
+        // 3. 게임 오브젝트 (플레이어, 선물, 눈송이, 이펙트)
+        // ==========================================
+        const player = {
+            x: 200,
+            y: 440,
+            targetX: 200,
+            width: 84,
+            height: 60,
+            speed: 450 // 키보드 이동 속도
+        };
+
+        let items = [];       // 떨어지는 선물/별/눈사람
+        let snowflakes = [];  // 배경 눈송이
+        let floatTexts = [];  // 점수 획득 팝업 텍스트
+        let clouds = [];      // 배경 구름
+        let shakeTimer = 0;   // 화면 흔들림 타이머 (커다란 마이너스 획득 시)
+
+        // 키보드 입력 상태
+        const keys = {
+            ArrowLeft: false,
+            ArrowRight: false
+        };
+
+        // 아이템 종류 정의 (일반 선물, 리본, 별, 특별 보너스, 눈사람, 커다란 마이너스)
+        const ITEM_TYPES = [
+            { type: 'gift', emoji: '🎁', score: 10, color: '#e11d48', speedMin: 160, speedMax: 240, chance: 0.50, size: 40 },
+            { type: 'gift2', emoji: '🎀', score: 15, color: '#16a34a', speedMin: 185, speedMax: 270, chance: 0.18, size: 40 },
+            { type: 'star', emoji: '⭐', score: 30, color: '#f59e0b', speedMin: 230, speedMax: 320, chance: 0.08, size: 42 },
+            { type: 'bonus', emoji: '💎', score: 50, color: '#ca8a04', speedMin: 270, speedMax: 360, chance: 0.05, size: 46 },
+            { type: 'bad', emoji: '⛄', score: -15, color: '#64748b', speedMin: 150, speedMax: 230, chance: 0.12, size: 40 },
+            { type: 'bigbad', emoji: '💣', score: -30, color: '#dc2626', speedMin: 210, speedMax: 290, chance: 0.07, size: 48 }
+        ];
+
+        // ==========================================
+        // 4. 캔버스 크기 조절 (반응형 대응)
+        // ==========================================
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            width = rect.width;
+            height = rect.height;
+
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            // 플레이어 위치 보정
+            player.y = height - 68;
+            if (player.x > width - player.width / 2) player.x = width - player.width / 2;
+            if (player.x < player.width / 2) player.x = player.width / 2;
+            player.targetX = player.x;
+
+            // 배경 눈송이 초기화 (없을 경우)
+            if (snowflakes.length === 0) {
+                for (let i = 0; i < 35; i++) {
+                    snowflakes.push({
+                        x: Math.random() * width,
+                        y: Math.random() * height,
+                        radius: Math.random() * 3 + 1.5,
+                        speed: Math.random() * 40 + 20,
+                        drift: Math.random() * 20 - 10
+                    });
+                }
+            }
+
+            // 배경 구름 초기화
+            if (clouds.length === 0) {
+                clouds = [
+                    { x: width * 0.15, y: 65, size: 32 },
+                    { x: width * 0.78, y: 85, size: 38 },
+                    { x: width * 0.48, y: 45, size: 26 }
+                ];
+            }
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // ==========================================
+        // 5. 입력 이벤트 (마우스, 터치, 키보드)
+        // ==========================================
+        function updateTargetFromClientX(clientX) {
+            const rect = canvas.getBoundingClientRect();
+            let relX = clientX - rect.left;
+            const halfW = player.width / 2;
+            if (relX < halfW) relX = halfW;
+            if (relX > width - halfW) relX = width - halfW;
+            player.targetX = relX;
+        }
+
+        // 마우스 이동
+        canvas.addEventListener('mousemove', (e) => {
+            if (!isPlaying) return;
+            updateTargetFromClientX(e.clientX);
+        });
+
+        // 터치 시작 및 이동
+        canvas.addEventListener('touchstart', (e) => {
+            if (!isPlaying) return;
+            if (e.touches.length > 0) {
+                updateTargetFromClientX(e.touches[0].clientX);
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (!isPlaying) return;
+            if (e.touches.length > 0) {
+                updateTargetFromClientX(e.touches[0].clientX);
+            }
+        }, { passive: true });
+
+        // 키보드 입력
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                keys[e.key] = true;
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                keys[e.key] = false;
+            }
+        });
+
+        // ==========================================
+        // 6. 게임 로직 (아이템 생성, 업데이트, 그리기)
+        // ==========================================
+        function spawnItem() {
+            const r = Math.random();
+            let cumulative = 0;
+            let selected = ITEM_TYPES[0];
+
+            for (const itemType of ITEM_TYPES) {
+                cumulative += itemType.chance;
+                if (r <= cumulative) {
+                    selected = itemType;
+                    break;
+                }
+            }
+
+            const size = selected.size || 40;
+            const x = Math.random() * (width - size * 1.5) + size * 0.75;
+            const speed = selected.speedMin + Math.random() * (selected.speedMax - selected.speedMin);
+
+            items.push({
+                ...selected,
+                x,
+                y: -30,
+                size,
+                speed,
+                wobble: Math.random() * Math.PI * 2,
+                wobbleSpeed: Math.random() * 2 + 1.5
+            });
+        }
+
+        function addFloatText(x, y, text, color) {
+            floatTexts.push({
+                x,
+                y,
+                text,
+                color,
+                life: 0.9,
+                maxLife: 0.9
+            });
+        }
+
+        function update(dt) {
+            // 1. 배경 눈송이 업데이트
+            for (const flake of snowflakes) {
+                flake.y += flake.speed * dt;
+                flake.x += flake.drift * dt;
+                if (flake.y > height) {
+                    flake.y = -5;
+                    flake.x = Math.random() * width;
+                }
+                if (flake.x > width) flake.x = 0;
+                if (flake.x < 0) flake.x = width;
+            }
+
+            if (!isPlaying) return;
+
+            // 화면 흔들림 타이머 감소
+            if (shakeTimer > 0) {
+                shakeTimer = Math.max(0, shakeTimer - dt);
+            }
+
+            // 2. 플레이어(산타) 이동
+            if (keys.ArrowLeft) {
+                player.targetX -= player.speed * dt;
+            }
+            if (keys.ArrowRight) {
+                player.targetX += player.speed * dt;
+            }
+
+            const halfW = player.width / 2;
+            player.targetX = Math.max(halfW, Math.min(width - halfW, player.targetX));
+            // 부드러운 추적 이동
+            player.x += (player.targetX - player.x) * Math.min(1, dt * 15);
+
+            // 3. 아이템 생성 (시간이 지날수록 조금 더 자주 등장)
+            const elapsed = 30 - timeLeft;
+            const spawnInterval = Math.max(0.32, 0.65 - elapsed * 0.01);
+            spawnTimer += dt;
+            if (spawnTimer >= spawnInterval) {
+                spawnTimer = 0;
+                spawnItem();
+            }
+
+            // 4. 아이템 이동 및 충돌 체크
+            for (let i = items.length - 1; i >= 0; i--) {
+                const item = items[i];
+                item.y += item.speed * dt;
+                item.wobble += item.wobbleSpeed * dt;
+                const drawX = item.x + Math.sin(item.wobble) * 10;
+
+                // 바구니 영역 충돌 판정
+                const basketTop = player.y - 12;
+                const basketBottom = player.y + 24;
+                const basketLeft = player.x - 42;
+                const basketRight = player.x + 42;
+
+                if (
+                    item.y + 15 >= basketTop &&
+                    item.y - 10 <= basketBottom &&
+                    drawX >= basketLeft &&
+                    drawX <= basketRight
+                ) {
+                    // 획득 처리
+                    score = Math.max(0, score + item.score);
+                    scoreDisplay.textContent = score;
+
+                    if (item.score > 0) {
+                        const label = item.type === 'bonus' ? `보너스 +${item.score}!` : `+${item.score}`;
+                        addFloatText(player.x, player.y - 35, label, item.color);
+                        playSound(item.type);
+                    } else {
+                        const label = item.type === 'bigbad' ? `아야! ${item.score}` : `${item.score}`;
+                        addFloatText(player.x, player.y - 35, label, item.type === 'bigbad' ? '#b91c1c' : '#e11d48');
+                        playSound(item.type);
+                        if (item.type === 'bigbad') {
+                            shakeTimer = 0.35; // 커다란 마이너스 요소 획득 시 화면 흔들림
+                        }
+                    }
+
+                    items.splice(i, 1);
+                    continue;
+                }
+
+                // 화면 밖으로 떨어짐
+                if (item.y > height + 40) {
+                    items.splice(i, 1);
+                }
+            }
+
+            // 5. 떠오르는 텍스트 업데이트
+            for (let i = floatTexts.length - 1; i >= 0; i--) {
+                const ft = floatTexts[i];
+                ft.y -= 55 * dt;
+                ft.life -= dt;
+                if (ft.life <= 0) {
+                    floatTexts.splice(i, 1);
+                }
+            }
+        }
+
+        function drawBackground() {
+            // 1. 하늘 그라데이션
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+            skyGrad.addColorStop(0, '#bae6fd');
+            skyGrad.addColorStop(0.65, '#e0f2fe');
+            skyGrad.addColorStop(1, '#ffffff');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // 2. 귀여운 구름
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+            for (const c of clouds) {
+                ctx.beginPath();
+                ctx.arc(c.x, c.y, c.size * 0.65, 0, Math.PI * 2);
+                ctx.arc(c.x + c.size * 0.55, c.y - c.size * 0.2, c.size * 0.55, 0, Math.PI * 2);
+                ctx.arc(c.x + c.size * 1.1, c.y, c.size * 0.6, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 3. 하단 눈 언덕
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.moveTo(0, height - 35);
+            ctx.quadraticCurveTo(width * 0.25, height - 60, width * 0.55, height - 35);
+            ctx.quadraticCurveTo(width * 0.85, height - 15, width, height - 40);
+            ctx.lineTo(width, height);
+            ctx.lineTo(0, height);
+            ctx.closePath();
+            ctx.fill();
+
+            // 4. 장식용 미니 크리스마스 트리 (왼쪽, 오른쪽)
+            ctx.font = '32px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText('🎄', 32, height - 24);
+            ctx.fillText('🎄', width - 32, height - 24);
+
+            // 5. 배경 눈송이 그리기
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+            for (const flake of snowflakes) {
+                ctx.beginPath();
+                ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function drawPlayer() {
+            ctx.save();
+            ctx.translate(player.x, player.y);
+
+            // 산타 캐릭터 (얼굴 + 모자)
+            ctx.font = '44px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText('🎅', 0, 8);
+
+            // 선물 바구니
+            ctx.fillStyle = '#d97706';
+            ctx.beginPath();
+            ctx.moveTo(-42, -6);
+            ctx.lineTo(42, -6);
+            ctx.lineTo(32, 24);
+            ctx.lineTo(-32, 24);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#92400e';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // 바구니 테두리
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.roundRect(-45, -12, 90, 9, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawHUD() {
+            if (!isPlaying) return;
+            // 게임 중 화면(캔버스) 상단에 누적 점수와 남은 시간 표시
+            ctx.save();
+            // 왼쪽: 누적 점수 배지
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.beginPath();
+            ctx.roundRect(12, 12, 118, 36, 18);
+            ctx.fill();
+            ctx.strokeStyle = '#fda4af';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.font = 'bold 18px Jua, sans-serif';
+            ctx.fillStyle = '#e11d48';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`점수: ${score}`, 26, 31);
+
+            // 오른쪽: 남은 시간 배지
+            const isUrgent = timeLeft <= 5;
+            ctx.fillStyle = isUrgent ? 'rgba(254, 226, 226, 0.92)' : 'rgba(255, 255, 255, 0.85)';
+            ctx.beginPath();
+            ctx.roundRect(width - 118, 12, 106, 36, 18);
+            ctx.fill();
+            ctx.strokeStyle = isUrgent ? '#ef4444' : '#7dd3fc';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = isUrgent ? '#dc2626' : '#0284c7';
+            ctx.textAlign = 'right';
+            ctx.fillText(`시간: ${timeLeft}초`, width - 26, 31);
+            ctx.restore();
+        }
+
+        function render() {
+            ctx.save();
+            if (shakeTimer > 0) {
+                const intensity = 8 * (shakeTimer / 0.35);
+                const ox = (Math.random() - 0.5) * intensity * 2;
+                const oy = (Math.random() - 0.5) * intensity * 2;
+                ctx.translate(ox, oy);
+            }
+            drawBackground();
+            drawItems();
+            drawPlayer();
+            drawFloatTexts();
+            drawHUD();
+            ctx.restore();
+        }
+
+        function drawItems() {
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            for (const item of items) {
+                const drawX = item.x + Math.sin(item.wobble) * 10;
+                ctx.font = `${item.size}px sans-serif`;
+                ctx.fillText(item.emoji, drawX, item.y);
+            }
+        }
+
+        function drawFloatTexts() {
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            for (const ft of floatTexts) {
+                const alpha = Math.max(0, ft.life / ft.maxLife);
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.font = 'bold 26px Jua, sans-serif';
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 4;
+                ctx.strokeText(ft.text, ft.x, ft.y);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            }
+        }
+
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+
+            update(dt);
+            render();
+
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        // ==========================================
+        // 7. 게임 시작 및 종료 제어
+        // ==========================================
+        function startGame() {
+            initAudio();
+            if (typeof Tone !== 'undefined' && Tone.context.state !== 'running') {
+                Tone.start().catch(() => {});
+            }
+
+            // 상태 초기화
+            isPlaying = true;
+            score = 0;
+            timeLeft = 30;
+            items = [];
+            floatTexts = [];
+            spawnTimer = 0;
+            lastTime = 0;
+
+            scoreDisplay.textContent = '0';
+            timeDisplay.textContent = '30초';
+            timeDisplay.classList.remove('urgent-time');
+
+            // 화면 전환
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            gameOverScreen.classList.remove('flex');
+
+            // 기존 타이머 정리 후 시작
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timeDisplay.textContent = `${timeLeft}초`;
+
+                if (timeLeft <= 5 && timeLeft > 0) {
+                    timeDisplay.classList.add('urgent-time');
+                }
+
+                if (timeLeft <= 0) {
+                    endGame();
+                }
+            }, 1000);
+        }
+
+        function endGame() {
+            isPlaying = false;
+            clearInterval(timerInterval);
+            timeDisplay.classList.remove('urgent-time');
+
+            playSound('finish');
+
+            // 최고 기록 갱신 확인
+            let isNewRecord = false;
+            if (score > bestScore) {
+                bestScore = score;
+                localStorage.setItem(BEST_SCORE_KEY, String(bestScore));
+                bestScoreDisplay.textContent = bestScore;
+                isNewRecord = true;
+            }
+
+            // 결과 화면 업데이트
+            finalScoreDisplay.textContent = `${score}점`;
+            finalBestScoreDisplay.textContent = `${bestScore}점`;
+
+            if (isNewRecord && score > 0) {
+                newRecordBadge.classList.remove('hidden');
+            } else {
+                newRecordBadge.classList.add('hidden');
+            }
+
+            gameOverScreen.classList.remove('hidden');
+            gameOverScreen.classList.add('flex');
+        }
+
+        // 버튼 이벤트 연결
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+
+        // 페이지 로드 시 초기화 및 애니메이션 루프 시작
+        window.onload = function () {
+            bestScoreDisplay.textContent = bestScore;
+            resizeCanvas();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
